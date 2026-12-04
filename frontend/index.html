@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TUNIFIRE – Jendouba wildfire platform</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#faf8f5;--card:#fff;--tx:#1d1b18;--mu:#6b655d;--bd:#e6e0d8;--ac:#c2410c;--ok:#15803d;--c1:#9ca3af;--c2:#f59e0b;--c3:#ea580c;--c4:#7f1d1d}
+@media (prefers-color-scheme:dark){:root{--bg:#17140f;--card:#211d17;--tx:#f3eee6;--mu:#a39b8f;--bd:#383128;--ac:#fb923c;--ok:#4ade80;--c1:#6b7280;--c2:#fbbf24;--c3:#fb923c;--c4:#ef4444}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{padding:10px 16px;border-bottom:1px solid var(--bd);background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:10px}
+header b{font-size:1.1rem}.mu{color:var(--mu)}
+#wrap{flex:1;display:grid;grid-template-columns:380px 1fr;min-height:0}
+aside{overflow:auto;padding:14px;border-right:1px solid var(--bd)}#map{height:100%;min-height:320px}
+.ev{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ev button,.tabs button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
+.ev button[aria-pressed=true],.tabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+.tabs{display:flex;gap:6px;margin:12px 0}.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.big{font-size:1.3rem;font-weight:650}
+.bar{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:6px 0}.leg{font-size:.8rem;display:flex;flex-wrap:wrap;gap:4px 12px}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.note{border-left:3px solid var(--c2);padding:6px 10px;margin:8px 0;font-size:.85rem}.note.ok{border-color:var(--ok)}
+.lay label{display:block;padding:2px 0;cursor:pointer}svg{width:100%;height:auto;display:block}
+h3{margin:0 0 8px;font-size:.95rem}.err{color:#b91c1c}
+@media(max-width:800px){#wrap{grid-template-columns:1fr;grid-template-rows:55vh auto}#map{order:-1}aside{border-right:0}}
+</style></head><body>
+<header><div><b>🔥 TUNIFIRE</b> <span class="mu">Jendouba wildfires: before, during, after</span></div><a href="/docs" class="mu">API docs</a></header>
+<div id="wrap"><aside>
+<p class="mu" style="margin-top:0">Choose a fire. The map shows where it burned; the panel explains risk before the fire, how badly it burned, and how vegetation recovered. <b>Click the map</b> for values at a point.</p>
+<div class="ev" id="ev" role="group" aria-label="Fire events"></div>
+<div id="msg"></div><div id="panel"></div></aside><div id="map"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const API=new URLSearchParams(location.search).get("api")||location.origin;
+const $=id=>document.getElementById(id),pc=x=>x==null?"–":(x*100).toFixed(x>0&&x<.1?1:0)+"%";
+const SC=["Unburned / very low","Low","Moderate","High"],CV=["--c1","--c2","--c3","--c4"],SK=["Unburned_or_very_low","Low","Moderate","High"];
+const get=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error(p+" → "+r.status);return r.json()};
+const map=L.map("map").setView([36.7,8.7],10);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);
+let cur=null,tab="before",data=null,layers={},ctl=null;
+const color=f=>f.properties.frp>100?"#7f1d1d":f.properties.frp>40?"#ea580c":"#f59e0b";
+async function load(name,btn){cur=name;document.querySelectorAll("#ev button").forEach(b=>b.setAttribute("aria-pressed",b===btn));
+$("msg").innerHTML='<p class="mu">Loading…</p>';$("panel").innerHTML="";
+Object.values(layers).forEach(l=>map.removeLayer(l));layers={};if(ctl)ctl.remove();
+try{const[lc,tr,ly,sc,hs]=await Promise.all([get(`/events/${name}/lifecycle?include_daily=false`),get(`/recovery/${name}/trajectory`),get(`/recovery/${name}/layers`),get(`/events/${name}/burn-scar`),get(`/events/${name}/hotspots`)]);
+data={lc,tr};const ov=k=>L.imageOverlay(API+`/recovery/${name}/${k}.png`,ly.bounds,{opacity:.75});
+layers["Burn severity (dNBR)"]=ov("dnbr_postfire");layers["Vegetation today (NBR 2026)"]=ov("latest");
+layers["Burn scar outline"]=L.geoJSON(sc,{style:{color:"#7f1d1d",weight:2,fill:false}});
+layers["Fire hotspots (satellite)"]=L.geoJSON(hs,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:color(f),weight:1,fillOpacity:.8})});
+layers["Burn severity (dNBR)"].addTo(map);layers["Burn scar outline"].addTo(map);layers["Fire hotspots (satellite)"].addTo(map);
+ctl=L.control.layers(null,layers,{collapsed:false}).addTo(map);map.fitBounds(ly.bounds);$("msg").innerHTML="";render()}
+catch(e){$("msg").innerHTML='<p class="err">Could not load this event. '+e.message+"</p>"}}
+function render(){const{lc,tr}=data,e=lc.event;
+const tabs=[["before","Before"],["during","During"],["after","After"]];
+$("panel").innerHTML=`<div class="kv"><div class="card"><div class="mu">Fire start</div><div class="big">${e.start_date}</div>${e.duration_days} days</div><div class="card"><div class="mu">Burned area</div><div class="big">${(tr.area_ha||0).toLocaleString("en")} ha</div>${e.n_hotspots} hotspots</div></div>
+<div class="tabs">${tabs.map(t=>`<button aria-pressed="${t[0]==tab}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join("")}</div>${views[tab](lc,tr)}`}
+const views={before(lc){const p=lc["1_prefire_risk"],c=p.study_area_coverage,s=p.static_susceptibility.burn_scar,h=c.hotspots_inside;
+const note=c.fully_inside?`<div class="note ok">This fire lies fully inside the Jendouba study area.</div>`:`<div class="note">Only ${pc(h)} of this fire’s hotspots lie inside Jendouba, so the risk model has little or no data here.</div>`;
+return note+`<div class="card"><h3>Fire susceptibility before the fire</h3>${s.mean==null?'<p class="mu">Not available for this event.</p>':`<div class="big">${s.mean} <span class="mu" style="font-size:.9rem">/ 1 (governorate average ${p.static_susceptibility.governorate_mean})</span></div><p class="mu">Based on vegetation, slope, aspect, roads and distance to villages and farmland. Higher means more fire-prone terrain.</p>`+bars(s.class_shares,["Very Low","Low","Moderate","High","Very High"],["--c1","--c2","--c2","--c3","--c4"])}</div>`},
+during(lc){const o=lc["2_burn_severity"],cl=o.observed.classes,hs=o.held_out_scores||{},rf=hs.RandomForest;
+return`<div class="card"><h3>How badly it burned</h3><p class="mu">Share of ${o.n_samples} sampled pixels by burn severity (from satellite imagery).</p>${bars(Object.fromEntries(SK.map((k,i)=>[SC[i],cl[k]?cl[k].share:0])),SC,CV)}</div>
+<div class="card"><h3>AI severity model</h3><p class="mu">Random Forest and XGBoost models estimate burn severity from satellite indices.${rf?` Accuracy on this fire when it was left out of training: R² ${rf.r2}.`:""}</p><div class="note">Scores are very high because inputs and target come from the same satellite scenes.</div></div>`},
+after(lc,tr){const r=lc["3_recovery"],pts=tr.series.filter(s=>s.RI!=null&&s.year);
+return`<div class="card"><h3>Vegetation recovery</h3><div class="kv"><div><div class="mu">Recovery Index ${r.latest_year||""}</div><div class="big">${r.latest_ri}</div></div><div><div class="mu">Reached 0.8 after</div><div class="big">${r.years_to_ri_target??"–"} yr</div></div></div>
+<p class="mu">1.0 means vegetation is back to its pre-fire condition.</p>${line(pts)}</div>`}};
+function bars(o,names,cv){return`<div class="bar">${names.map((n,i)=>`<div style="width:${(o[n]||0)*100}%;background:var(${cv[i]})" title="${n}"></div>`).join("")}</div><div class="leg">${names.map((n,i)=>`<span><i style="background:var(${cv[i]})"></i>${n} ${pc(o[n]||0)}</span>`).join("")}</div>`}
+function line(p){const W=340,H=170,L0=28,B=22,T=8,n=p.length,x=i=>L0+(W-L0-6)*i/Math.max(n-1,1),y=v=>T+(H-T-B)*(1-Math.min(Math.max(v,0),1.1)/1.1);
+let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recovery Index by year">`;
+[0,.5,1].forEach(v=>s+=`<line x1="${L0}" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--bd)"/><text x="${L0-4}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="var(--mu)">${v}</text>`);
+s+=`<line x1="${L0}" x2="${W-6}" y1="${y(.8)}" y2="${y(.8)}" stroke="var(--ok)" stroke-dasharray="4 3"/><polyline fill="none" stroke="var(--ac)" stroke-width="2.5" points="${p.map((q,i)=>x(i)+","+y(q.RI)).join(" ")}"/>`;
+p.forEach((q,i)=>{if(i%2==0||i==n-1)s+=`<text x="${x(i)}" y="${H-6}" font-size="10" text-anchor="middle" fill="var(--mu)">${q.year}</text>`});return s+"</svg>"}
+map.on("click",async ev=>{if(!cur)return;const{lat,lng}=ev.latlng;let h;
+try{const d=await get(`/recovery/${cur}/point?lat=${lat}&lon=${lng}`);const rows=Object.entries(d.values||d).filter(([k,v])=>typeof v==="number"||v===null).map(([k,v])=>`<tr><td>${k}</td><td>${v==null?"–":(+v).toFixed(3)}</td></tr>`).join("");h=`<b>Values here</b><table>${rows}</table>`}
+catch(e){h="No data at this point."}L.popup().setLatLng(ev.latlng).setContent(h).openOn(map)});
+(async()=>{try{const ev=await get("/events"),list=Array.isArray(ev)?ev:ev.events;
+list.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name.split("_")[0]+" · "+e.start_date;b.onclick=()=>load(e.name,b);$("ev").appendChild(b);if(e.name.startsWith("Event04"))var d=[e.name,b]});
+if(d)load(...d)}catch(e){$("msg").innerHTML='<p class="err">The API is not reachable: '+e.message+"</p>"}})();
+</script></body></html>

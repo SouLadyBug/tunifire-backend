@@ -7,10 +7,12 @@
 
 Run:  uvicorn api.main:app --reload      (docs at /docs)"""
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from burn_severity import SeverityModels
 from fire_engine.config import load_config
@@ -52,6 +54,15 @@ def create_app(cfg=None):
     app.include_router(routes_risk.build_router(cfg, risk))
     app.include_router(routes_severity.build_router(cfg, models))
     app.include_router(routes_recovery.build_router(cfg))
+
+    # Web platform: static UI in frontend/, served at /app/ ("/" redirects there). Additive; API routes unchanged.
+    frontend = Path(__file__).resolve().parent.parent / "frontend"
+    if frontend.is_dir():
+        app.mount("/app", StaticFiles(directory=frontend, html=True), name="frontend")
+
+        @app.get("/", include_in_schema=False)
+        def home():
+            return RedirectResponse("/app/")
     return app
 
 

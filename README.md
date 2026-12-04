@@ -87,6 +87,10 @@ Tests (offline, about 10 s):
 pytest -q
 ```
 
+## Web platform (user interface)
+
+Once the server is running, open **`http://localhost:8000/`**. It redirects to `/app/`, a map-based interface in `frontend/index.html` (plain HTML/JS with Leaflet, no build step). Pick a fire event to see its burn severity, burn scar and hotspots on the map, plus plain-language Before / During / After panels (pre-fire susceptibility, burn severity, vegetation recovery). Click the map for values at a point. The API docs stay at `/docs`. The same page works on a deployed instance (see "Deploy online"), and `?api=https://host` points it at another backend.
+
 ## Deploy online (Docker)
 
 The included `Dockerfile` installs the dependencies, builds the risk outputs and starts the API.
