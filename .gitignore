@@ -1,0 +1,33 @@
+# virtualenv
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+*.local
+
+# Local AI coding tool configuration
+.cursor/
+.agents/
+
+# Generated outputs (rebuilt by scripts/run_all.py or on first API request)
+outputs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Packaging
+*.egg-info/
+dist/
+build/

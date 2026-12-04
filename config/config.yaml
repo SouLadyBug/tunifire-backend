@@ -1,0 +1,76 @@
+# Configuration is read at runtime by the API and engine; changes require rerunning scripts/run_all.py.
+crs: "EPSG:32632"          # UTM 32N (Jendouba ~ 8.2-9.1 E)
+resolution_m: 30
+shapefiles:
+  dir: data/raw/JENDOUBADATA
+  admin: administration.shp
+  admin_crs_if_missing: "EPSG:32632"   # administration.shp has no .prj; coordinates match UTM 32N
+  roads: ROADS.shp
+  villages: villages.shp
+rasters:                   # produced by scripts/prepare_rasters.py, ALREADY aligned to the grid
+  dem: data/processed/dem.tif
+  landcover: data/processed/landcover.tif
+firms_csv: data/external/firms.csv     # NASA FIRMS archive export (VIIRS and/or MODIS)
+weather:
+  provider: openmeteo      # openmeteo | synthetic (tests only)
+  lattice: 3               # 3x3 weather points over the governorate
+  season_start: "03-01"    # FWI is spun up from here each year
+  season_end: "11-30"
+  cache: data/processed/fwi_store.npz
+
+# ---- static susceptibility ----
+fuel_scores:               # ESA WorldCover class -> fuel score (0 = not burnable / masked)
+  10: 4                    # tree cover (forest)
+  20: 5                    # shrubland (maquis)
+  30: 3                    # grassland
+  40: 2                    # cropland (stubble fires, low fuel score)
+  90: 2                    # herbaceous wetland
+bins:                      # np.digitize edges ; scores are listed from first bin to last
+  slope_deg:      {edges: [5, 15, 25, 35],         scores: [1, 2, 3, 4, 5]}
+  road_density_km_km2: {edges: [0.5, 1.5, 3, 5], scores: [1, 2, 3, 4, 5], window_m: 1000}  # access proxy, smoother than distance (tracks are dense here)
+  dist_village_m: {edges: [200, 500, 1500, 4000],  scores: [5, 4, 3, 2, 1]}
+  dist_agri_m:    {edges: [100, 300, 1000, 3000],  scores: [5, 4, 3, 2, 1]}
+ahp:                       # Saaty pairwise matrix (row more important than column -> >1). Fractions allowed.
+  factors: [fuel, slope, aspect, roads, villages, agri]
+  matrix:
+    - [1,   2,   3,   2,   3,   4]
+    - [1/2, 1,   2,   1,   2,   3]
+    - [1/3, 1/2, 1,   1/2, 1,   2]
+    - [1/2, 1,   2,   1,   2,   3]
+    - [1/3, 1/2, 1,   1/2, 1,   2]
+    - [1/4, 1/3, 1/2, 1/3, 1/2, 1]
+# ---- daily risk ----
+fwi_ref: 40                # FWI at/above this gives the maximum dynamic multiplier
+dyn_floor: 0.2             # risk = S * (floor + (1-floor) * min(FWI/fwi_ref, 1))
+class_breaks: [0.2, 0.4, 0.6, 0.8]    # absolute thresholds on risk in 0..1 -> 5 classes
+classes: {1: Very Low, 2: Low, 3: Moderate, 4: High, 5: Very High}
+firms_min_confidence: 30   # MODIS numeric; VIIRS letters l/n/h are mapped to 20/60/90
+
+# =====================================================================
+# Integrated modules (added during backend integration)
+# All paths are relative to the project root, like the settings above.
+# =====================================================================
+
+# ---- fire events: ST-DBSCAN clustering of FIRMS hotspots (post-fire recovery team) ----
+events:
+  selected_csv: data/events/events_selected.csv      # the 5 major events, the join key for every module
+  clusters_csv: data/events/clusters_all.csv          # all ST-DBSCAN clusters (selected + others)
+  points_csv: data/events/firms_selected_points.csv   # FIRMS detections belonging to the selected events
+
+# ---- burn severity: RF / XGBoost models (burn-severity team) ----
+severity:
+  models: data/severity/trained_models.joblib
+  predictions_geojson: data/severity/postfire_predictions.geojson
+  held_out_csv: data/severity/event_held_out_predictions.csv
+  metrics_json: data/severity/model_metrics.json
+  feature_importance_csv: data/severity/feature_importance.csv
+  predictors: [dBAIS2, dTAI, NDVI_pre, NDMI_pre, dNDVI, dNDMI]   # order the models were trained with
+  dnbr_breaks: [100, 270, 440]                                  # dNBR x1000 -> 4 classes below
+  classes: [Unburned_or_very_low, Low, Moderate, High]
+
+# ---- post-fire recovery: Landsat NBR rasters + yearly index trajectories (recovery team) ----
+recovery:
+  indices_csv: data/recovery/indices_evolution.csv
+  rasters_dir: data/recovery/rasters        # <event>_NBR_<layer>.tif, EPSG:32632, 30 m, nodata -9999
+  cache_dir: outputs/recovery               # rendered PNG previews / derived dNBR rasters
+  burn_dnbr_threshold: 270                  # dNBR x1000 for the derived scar polygon (= 'Moderate' severity break)

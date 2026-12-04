@@ -1,0 +1,206 @@
+{
+  "project": "TUNIFIRE",
+  "task": "post-fire assessment",
+  "input_csv": "firms_selected_points.csv",
+  "event_count": 5,
+  "sample_count": 6000,
+  "events": [
+    "Event01_20170729",
+    "Event02_20170802",
+    "Event03_20210811",
+    "Event04_20210811",
+    "Event05_20170730"
+  ],
+  "predictors": [
+    "dBAIS2",
+    "dTAI",
+    "NDVI_pre",
+    "NDMI_pre",
+    "dNDVI",
+    "dNDMI"
+  ],
+  "regression_target": "Sentinel-2-derived dNBR scaled by 1000",
+  "classification_target": "Classes derived from dNBR thresholds",
+  "severity_thresholds": {
+    "Unburned_or_very_low": "dNBR < 100",
+    "Low": "100 <= dNBR < 270",
+    "Moderate": "270 <= dNBR < 440",
+    "High": "dNBR >= 440"
+  },
+  "validation": "Leave-One-Event-Out cross-validation",
+  "regression": {
+    "RandomForest": {
+      "R2": 0.9976179411843301,
+      "RMSE": 17.576586452366097,
+      "MAE": 10.476970342854827,
+      "n_test_pixels": 6000
+    },
+    "XGBoost": {
+      "R2": 0.9973260773678845,
+      "RMSE": 18.622274024364028,
+      "MAE": 11.084666302518608,
+      "n_test_pixels": 6000
+    }
+  },
+  "classification": {
+    "RandomForest": {
+      "accuracy": 0.9703333333333334,
+      "macro_precision_recall_f1": {
+        "precision": 0.9308990059074589,
+        "recall": 0.93189098467233,
+        "f1": 0.9313584319517662
+      },
+      "classification_report": {
+        "Unburned_or_very_low": {
+          "precision": 0.9839955849889624,
+          "recall": 0.9810178817056396,
+          "f1-score": 0.9825044772007163,
+          "support": 3635.0
+        },
+        "Low": {
+          "precision": 0.8592471358428805,
+          "recall": 0.8779264214046822,
+          "f1-score": 0.8684863523573201,
+          "support": 598.0
+        },
+        "Moderate": {
+          "precision": 0.8867924528301887,
+          "recall": 0.8744186046511628,
+          "f1-score": 0.8805620608899297,
+          "support": 215.0
+        },
+        "High": {
+          "precision": 0.9935608499678042,
+          "recall": 0.9942010309278351,
+          "f1-score": 0.9938808373590983,
+          "support": 1552.0
+        },
+        "accuracy": 0.9703333333333334,
+        "macro avg": {
+          "precision": 0.9308990059074589,
+          "recall": 0.93189098467233,
+          "f1-score": 0.9313584319517662,
+          "support": 6000.0
+        },
+        "weighted avg": {
+          "precision": 0.9705534258629074,
+          "recall": 0.9703333333333334,
+          "f1-score": 0.9704304193344895,
+          "support": 6000.0
+        }
+      },
+      "confusion_matrix_labels": [
+        "Unburned_or_very_low",
+        "Low",
+        "Moderate",
+        "High"
+      ],
+      "confusion_matrix": [
+        [
+          3566,
+          69,
+          0,
+          0
+        ],
+        [
+          58,
+          525,
+          15,
+          0
+        ],
+        [
+          0,
+          17,
+          188,
+          10
+        ],
+        [
+          0,
+          0,
+          9,
+          1543
+        ]
+      ]
+    },
+    "XGBoost": {
+      "accuracy": 0.9681666666666666,
+      "macro_precision_recall_f1": {
+        "precision": 0.9307442668994631,
+        "recall": 0.9226602018904917,
+        "f1": 0.9266330922365008
+      },
+      "classification_report": {
+        "Unburned_or_very_low": {
+          "precision": 0.9802252128536116,
+          "recall": 0.9818431911966987,
+          "f1-score": 0.9810335349092908,
+          "support": 3635.0
+        },
+        "Low": {
+          "precision": 0.8629441624365483,
+          "recall": 0.8528428093645485,
+          "f1-score": 0.8578637510513036,
+          "support": 598.0
+        },
+        "Moderate": {
+          "precision": 0.8894230769230769,
+          "recall": 0.8604651162790697,
+          "f1-score": 0.8747044917257684,
+          "support": 215.0
+        },
+        "High": {
+          "precision": 0.9903846153846154,
+          "recall": 0.9954896907216495,
+          "f1-score": 0.9929305912596401,
+          "support": 1552.0
+        },
+        "accuracy": 0.9681666666666666,
+        "macro avg": {
+          "precision": 0.9307442668994631,
+          "recall": 0.9226602018904917,
+          "f1-score": 0.9266330922365008,
+          "support": 6000.0
+        },
+        "weighted avg": {
+          "precision": 0.9679103570792198,
+          "recall": 0.9681666666666666,
+          "f1-score": 0.9680248609799922,
+          "support": 6000.0
+        }
+      },
+      "confusion_matrix_labels": [
+        "Unburned_or_very_low",
+        "Low",
+        "Moderate",
+        "High"
+      ],
+      "confusion_matrix": [
+        [
+          3569,
+          66,
+          0,
+          0
+        ],
+        [
+          72,
+          510,
+          16,
+          0
+        ],
+        [
+          0,
+          15,
+          185,
+          15
+        ],
+        [
+          0,
+          0,
+          7,
+          1545
+        ]
+      ]
+    }
+  },
+  "scientific_caveat": "Models reproduce satellite-derived dNBR and dNBR-derived classes. They are not validated against field CBI or independent severity labels. Only five historical events are available."
+}

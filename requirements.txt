@@ -1,0 +1,25 @@
+# ---- geospatial / numeric core (fire-risk-engine) ----
+geopandas
+rasterio
+pyogrio
+shapely
+pyproj
+numpy
+scipy
+pandas
+pyyaml
+pillow
+requests
+# ---- API ----
+fastapi
+uvicorn
+pydantic>=2
+# ---- burn-severity models ----
+# trained_models.joblib was pickled with scikit-learn 1.6.1: keep this exact version so the
+# Random Forest models load without InconsistentVersionWarning and give identical predictions.
+scikit-learn==1.6.1
+xgboost>=2.1
+joblib
+# ---- tests ----
+pytest
+httpx
