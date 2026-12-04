@@ -87,6 +87,15 @@ Tests (offline, about 10 s):
 pytest -q
 ```
 
+## Deploy online (Docker)
+
+The included `Dockerfile` installs the dependencies, builds the risk outputs and starts the API.
+
+- **Render:** New → Web Service → connect this repo → Runtime: Docker → Free plan. Open `https://<your-service>.onrender.com/docs`.
+- **Local Docker:** `docker build -t tunifire . && docker run -p 8000:8000 tunifire`.
+
+Free tiers sleep when idle (first request can take about a minute) and may have limited memory for the 81 MB model file.
+
 ## API
 
 All event routes accept the full event name (`Event04_20210811`), the short name (`Event04`, `event04`) or the rank (`4`).
